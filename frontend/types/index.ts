@@ -27,6 +27,8 @@ export type ToneOfVoice =
 
 export type Language = 'English' | 'Hebrew';
 
+export type AiProvider = 'openai' | 'mock';
+
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 
 export type TaskStatus = 'To Do' | 'In Progress' | 'Done';
@@ -83,6 +85,11 @@ export interface GeneratedContent {
   status: ContentStatus;
   owner: string;
   contentType: string;
+  /** Which AI implementation actually produced the current text. */
+  aiProvider: AiProvider;
+  aiModel?: string | null;
+  promptTemplateId?: string | null;
+  promptTemplate?: Pick<PromptTemplate, 'id' | 'title' | 'category'> | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -140,6 +147,7 @@ export interface DashboardTableRow {
   language: string;
   status: ContentStatus;
   owner: string;
+  aiProvider: AiProvider;
   createdAt: string;
 }
 

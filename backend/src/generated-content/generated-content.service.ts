@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { GENERATED_CONTENT_INCLUDE } from '../common/generated-content.include';
 import { PrismaService } from '../prisma/prisma.service';
 import { QueryGeneratedContentDto } from './dto/query-generated-content.dto';
 import { UpdateStatusDto } from './dto/update-status.dto';
@@ -23,7 +24,7 @@ export class GeneratedContentService {
 
     return this.prisma.generatedContent.findMany({
       where,
-      include: { productBrief: true },
+      include: GENERATED_CONTENT_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -31,7 +32,7 @@ export class GeneratedContentService {
   async findOne(id: string) {
     const content = await this.prisma.generatedContent.findUnique({
       where: { id },
-      include: { productBrief: true },
+      include: GENERATED_CONTENT_INCLUDE,
     });
     if (!content) {
       throw new NotFoundException(`GeneratedContent with id ${id} not found`);
@@ -44,7 +45,7 @@ export class GeneratedContentService {
     return this.prisma.generatedContent.update({
       where: { id },
       data: { status: dto.status },
-      include: { productBrief: true },
+      include: GENERATED_CONTENT_INCLUDE,
     });
   }
 
@@ -53,7 +54,7 @@ export class GeneratedContentService {
     return this.prisma.generatedContent.update({
       where: { id },
       data: dto,
-      include: { productBrief: true },
+      include: GENERATED_CONTENT_INCLUDE,
     });
   }
 

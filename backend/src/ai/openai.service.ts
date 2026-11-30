@@ -1,14 +1,23 @@
 import { Injectable, Logger } from '@nestjs/common';
 import OpenAI from 'openai';
 import { AIService } from './ai-service.interface';
-import { AIContentResult, ImagePromptInput, ProductBriefInput, TrendInput } from './ai.types';
+import {
+  AIContentGeneration,
+  AIContentResult,
+  AIGenerationOptions,
+  ImagePromptInput,
+  ProductBriefInput,
+  TrendInput,
+} from './ai.types';
 import { MockAIService } from './mock-ai.service';
 
 /**
  * OpenAIService — used when process.env.OPENAI_API_KEY is set. Builds a
  * single prompt from the product brief and asks the model for structured
  * JSON matching AIContentResult. Falls back to the mock service's output if
- * the model response can't be parsed, so the endpoint never hard-fails a demo.
+ * the call fails or the response can't be parsed, so the endpoint never
+ * hard-fails a demo. A fallback is reported as provider "mock" in the result
+ * meta, so it's visible in the UI rather than passed off as model output.
  */
 @Injectable()
 export class OpenAIService implements AIService {
@@ -22,17 +31,21 @@ export class OpenAIService implements AIService {
     this.model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
   }
 
-  async generateMarketingContent(brief: ProductBriefInput): Promise<AIContentResult> {
-    const prompt = this.buildContentPrompt(brief);
+  async generateMarketingContent(
+    brief: ProductBriefInput,
+    options?: AIGenerationOptions,
+  ): Promise<AIContentGeneration> {
+    const prompt = this.buildContentPrompt(brief, options);
     return this.requestJson(prompt, () => this.fallback.generateMarketingContent(brief));
   }
 
   async regenerateContent(
     existing: AIContentResult,
     brief: ProductBriefInput,
-  ): Promise<AIContentResult> {
+    options?: AIGenerationOptions,
+  ): Promise<AIContentGeneration> {
     const prompt =
-      `${this.buildContentPrompt(brief)}\n\n` +
+      `${this.buildContentPrompt(brief, options)}\n\n` +
       `Here is the previous version of the content as JSON, produce a fresh alternative ` +
       `(do not just repeat it verbatim):\n${JSON.stringify(existing)}`;
     return this.requestJson(prompt, () => this.fallback.regenerateContent(existing, brief));
@@ -97,7 +110,9 @@ export class OpenAIService implements AIService {
 
   // ---------------------------------------------------------------------
 
-  private buildContentPrompt(brief: ProductBriefInput): string {
+  /** Exposed (not private) so unit tests can assert on the prompt. */
+  buildContentPrompt(brief: ProductBriefInput, options?: AIGenerationOptions): string {
+    const template = options?.templateText?.trim();
     return (
       `You are a senior cosmetics marketing copywriter. Write marketing content for the following product brief:\n` +
       `Product name: ${brief.productName}\n` +
@@ -109,6 +124,11 @@ export class OpenAIService implements AIService {
       `Primary platform: ${brief.platform}\n` +
       (brief.campaignGoal ? `Campaign goal: ${brief.campaignGoal}\n` : '') +
       (brief.additionalNotes ? `Additional notes: ${brief.additionalNotes}\n` : '') +
+      (template
+        ? `\nThe team selected this template from their prompt library. Follow its instructions ` +
+          `for the channels it covers, while still producing every JSON field below:\n` +
+          `"""\n${template}\n"""\n`
+        : '') +
       `\nRespond with ONLY a JSON object with exactly these keys: productDescription, instagramPost, ` +
       `tiktokScript, emailCampaign, adCopy, seoTitle, hashtags (array of strings, no # prefix), imagePrompt. ` +
       `Write all text fields in ${brief.language}. No markdown fences, no extra commentary.`
@@ -117,8 +137,8 @@ export class OpenAIService implements AIService {
 
   private async requestJson(
     prompt: string,
-    onFailure: () => Promise<AIContentResult>,
-  ): Promise<AIContentResult> {
+    onFailure: () => Promise<AIContentGeneration>,
+  ): Promise<AIContentGeneration> {
     try {
       const completion = await this.client.chat.completions.create({
         model: this.model,
@@ -131,7 +151,8 @@ export class OpenAIService implements AIService {
       });
       const raw = completion.choices[0]?.message?.content;
       const parsed = this.safeParseContent(raw);
-      if (parsed) return parsed;
+      if (parsed)
+        return { ...parsed, meta: { provider: 'openai', model: completion.model || this.model } };
       throw new Error('Could not parse content JSON');
     } catch (err) {
       this.logger.warn(`OpenAI content generation failed, falling back to mock: ${err}`);

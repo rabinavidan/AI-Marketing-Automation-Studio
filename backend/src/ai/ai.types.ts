@@ -41,3 +41,26 @@ export interface TrendInput {
   suggestedPlatforms: string[];
   contentIdeas: string[];
 }
+
+/** Which concrete AI implementation produced a piece of content. */
+export type AIProvider = 'openai' | 'mock';
+
+export interface AIGenerationMeta {
+  provider: AIProvider;
+  /** Model name for real providers (e.g. "gpt-4o-mini"); null for the mock. */
+  model: string | null;
+}
+
+/** AIContentResult plus provenance of who actually generated it. */
+export interface AIContentGeneration extends AIContentResult {
+  meta: AIGenerationMeta;
+}
+
+export interface AIGenerationOptions {
+  /**
+   * Prompt-library template already rendered against the brief
+   * (placeholders like {{productName}} substituted). Real providers include it
+   * in the model prompt as additional instructions.
+   */
+  templateText?: string;
+}

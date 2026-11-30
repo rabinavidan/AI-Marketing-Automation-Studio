@@ -109,6 +109,7 @@ export function deleteProductBrief(id: string): Promise<void> {
 export function generateContent(payload: {
   productBriefId?: string;
   brief: ProductBriefInput;
+  promptTemplateId?: string;
 }): Promise<GeneratedContent> {
   return request<GeneratedContent>('/ai/generate-content', {
     method: 'POST',

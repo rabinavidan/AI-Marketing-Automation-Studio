@@ -202,7 +202,7 @@ export default function PromptLibraryPage() {
                       <Button
                         data-testid="btn-run-prompt"
                         variant="secondary"
-                        onClick={() => router.push('/product-brief')}
+                        onClick={() => router.push(`/product-brief?templateId=${encodeURIComponent(prompt.id)}`)}
                       >
                         Run
                       </Button>

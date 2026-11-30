@@ -34,6 +34,7 @@ export class DashboardService {
       language: row.productBrief?.language ?? '',
       status: row.status,
       owner: row.owner,
+      aiProvider: row.aiProvider,
       createdAt: row.createdAt,
     }));
 

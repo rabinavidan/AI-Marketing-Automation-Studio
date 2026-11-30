@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
-import { generateContent } from '@/lib/api';
-import type { ProductBriefInput } from '@/types';
+import { generateContent, getPromptTemplate } from '@/lib/api';
+import type { ProductBriefInput, PromptTemplate } from '@/types';
 
 const PLATFORM_OPTIONS = ['Instagram', 'TikTok', 'Website', 'Email', 'Facebook Ads', 'Google Ads'];
 const TONE_OPTIONS = ['Premium', 'Friendly', 'Professional', 'Luxury', 'Young', 'Natural', 'Scientific'];
@@ -37,12 +37,53 @@ const INITIAL_STATE: FormState = {
 
 type Errors = Partial<Record<'productName' | 'productCategory' | 'targetAudience' | 'platform' | 'language', string>>;
 
+// useSearchParams() needs a Suspense boundary for the static build.
 export default function ProductBriefPage() {
+  return (
+    <Suspense fallback={null}>
+      <ProductBriefForm />
+    </Suspense>
+  );
+}
+
+function ProductBriefForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const templateId = searchParams.get('templateId');
+  const [template, setTemplate] = useState<PromptTemplate | null>(null);
+  const [templateError, setTemplateError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(INITIAL_STATE);
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!templateId) {
+      setTemplate(null);
+      setTemplateError(null);
+      return;
+    }
+    let cancelled = false;
+    getPromptTemplate(templateId)
+      .then((t) => {
+        if (!cancelled) setTemplate(t);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setTemplate(null);
+          setTemplateError(err instanceof Error ? err.message : 'Failed to load prompt template.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [templateId]);
+
+  function clearTemplate() {
+    setTemplate(null);
+    setTemplateError(null);
+    router.replace('/product-brief');
+  }
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -78,7 +119,7 @@ export default function ProductBriefPage() {
     };
 
     try {
-      const content = await generateContent({ brief });
+      const content = await generateContent({ brief, promptTemplateId: template?.id });
       router.push(`/generated-content/${content.id}`);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Failed to generate content.');
@@ -94,6 +135,33 @@ export default function ProductBriefPage() {
           Fill in the product details and let AI generate a full marketing content package.
         </p>
       </div>
+
+      {template && (
+        <div
+          data-testid="selected-prompt-template"
+          className="rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-medium text-gray-900">
+                Using prompt template: <span data-testid="selected-prompt-template-title">{template.title}</span>
+              </p>
+              <p className="mt-1 text-xs text-gray-500">
+                {template.category} · placeholders like {'{{productName}}'} are filled from this brief.
+              </p>
+              <p className="mt-2 whitespace-pre-wrap text-xs text-gray-700">{template.promptText}</p>
+            </div>
+            <Button type="button" variant="ghost" data-testid="btn-clear-template" onClick={clearTemplate}>
+              Remove
+            </Button>
+          </div>
+        </div>
+      )}
+      {templateError && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Could not load the selected prompt template ({templateError}). Content will be generated without it.
+        </div>
+      )}
 
       <Card>
         <form onSubmit={handleSubmit} noValidate className="space-y-5">
