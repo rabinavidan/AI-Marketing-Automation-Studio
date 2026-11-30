@@ -1,6 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { AIService } from './ai-service.interface';
-import { AIContentResult, ImagePromptInput, ProductBriefInput, TrendInput } from './ai.types';
+import {
+  AIContentGeneration,
+  AIContentResult,
+  AIGenerationMeta,
+  AIGenerationOptions,
+  ImagePromptInput,
+  ProductBriefInput,
+  TrendInput,
+} from './ai.types';
+
+const MOCK_META: AIGenerationMeta = { provider: 'mock', model: null };
 
 /**
  * MockAIService — the default AI implementation whenever OPENAI_API_KEY is not
@@ -12,16 +22,22 @@ import { AIContentResult, ImagePromptInput, ProductBriefInput, TrendInput } from
  */
 @Injectable()
 export class MockAIService implements AIService {
-  async generateMarketingContent(brief: ProductBriefInput): Promise<AIContentResult> {
-    return this.buildContent(brief);
+  // The mock assembles copy from the brief and does not interpret prompt
+  // templates; the template link is still recorded on the content row.
+  async generateMarketingContent(
+    brief: ProductBriefInput,
+    _options?: AIGenerationOptions,
+  ): Promise<AIContentGeneration> {
+    return { ...this.buildContent(brief), meta: MOCK_META };
   }
 
   async regenerateContent(
     _existing: AIContentResult,
     brief: ProductBriefInput,
-  ): Promise<AIContentResult> {
+    _options?: AIGenerationOptions,
+  ): Promise<AIContentGeneration> {
     // Regenerate every text field with fresh phrasing/randomization.
-    return this.buildContent(brief);
+    return { ...this.buildContent(brief), meta: MOCK_META };
   }
 
   async generateImagePrompt(data: ImagePromptInput): Promise<{ prompt: string }> {

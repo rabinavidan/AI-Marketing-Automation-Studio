@@ -11,4 +11,9 @@ export class GenerateContentDto {
   @ValidateNested()
   @Type(() => CreateProductBriefDto)
   brief?: CreateProductBriefDto;
+
+  /** Optional prompt-library template whose instructions steer generation. */
+  @IsOptional()
+  @IsString()
+  promptTemplateId?: string;
 }

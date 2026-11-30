@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import Card from '@/components/Card';
 import StatusBadge from '@/components/StatusBadge';
+import AiProviderBadge from '@/components/AiProviderBadge';
 import DataTable, { DataTableColumn } from '@/components/DataTable';
 import { getDashboardSummary, updateGeneratedContentStatus } from '@/lib/api';
 import type { DashboardSummary, DashboardTableRow } from '@/types';
@@ -63,6 +64,7 @@ export default function DashboardPage() {
     { key: 'language', header: 'Language', render: (r) => r.language },
     { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
     { key: 'owner', header: 'Owner', render: (r) => r.owner },
+    { key: 'aiProvider', header: 'AI', render: (r) => <AiProviderBadge provider={r.aiProvider} compact /> },
     {
       key: 'createdAt',
       header: 'Created At',

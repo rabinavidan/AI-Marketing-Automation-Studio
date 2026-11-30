@@ -11,11 +11,12 @@ This project is a portfolio piece built to demonstrate practical AI automation s
 - **Product Brief → AI Content Generator** — enter a cosmetics product brief and generate a structured content package in one call (English or Hebrew).
 - **AI Content Result / Content Details** — review, edit, regenerate, copy, and move content through Draft → Pending Review → Approved / Rejected → Ready to Publish.
 - **Dashboard** — pipeline summary cards (total, pending, approved, rejected, campaigns ready, tasks in progress) and a content table with inline Approve/Reject actions.
-- **Prompt Library** — reusable prompt templates by category (Instagram Campaign, TikTok Script, AI Image Generation, Hebrew Marketing Copy, etc.) with copy/run/edit/save-as-template actions.
+- **Prompt Library** — reusable prompt templates by category (Instagram Campaign, TikTok Script, AI Image Generation, Hebrew Marketing Copy, etc.) with copy/run/edit/save-as-template actions. **Run** opens the Product Brief form with that template selected: its `{{productName}}`-style placeholders are filled from the brief and its instructions are sent to the model, and the generated content stays linked to the template (also reused on Regenerate).
 - **AI Image Prompt Generator** — turns product/visual details into a ready-to-use prompt for Midjourney, Stable Diffusion, ChatGPT Image, Runway, or Pika.
 - **Research & Trend Tracker** — AI-surfaced cosmetics/marketing trends with suggested campaigns, platforms, and content ideas.
 - **Workflow Tasks** — track generated content as production tasks with owner, priority, due date, and status.
 - **Pluggable AI layer** — real OpenAI integration when `OPENAI_API_KEY` is set, falling back to a realistic `MockAIService` (tone-aware, bilingual English/Hebrew copy) when it isn't — so the whole app runs and demos with zero API cost.
+- **AI provenance** — every content item records which implementation actually produced it (`aiProvider`: `openai` + model name, or `mock`), shown as a badge on the content page and dashboard. If an OpenAI call fails and falls back to the mock, it's recorded as `mock`, so demo copy is never mistaken for real model output.
 - **Playwright E2E coverage** across the core flows, wired into a GitHub Actions CI pipeline.
 
 ## Tech Stack
@@ -94,7 +95,7 @@ npx playwright show-report   # view the HTML report
 
 Set `E2E_BASE_URL` if the frontend isn't on the default `http://localhost:3000`.
 
-**Coverage** (7 specs):
+**Coverage** (8 specs):
 1. Product Brief Creation — fill the brief, generate content, land on the result page.
 2. Generated Content Approval — generate content, approve it, verify status changes.
 3. Prompt Library Copy — copy a prompt template, verify copy feedback.
@@ -102,6 +103,7 @@ Set `E2E_BASE_URL` if the frontend isn't on the default `http://localhost:3000`.
 5. Task Workflow — create a task, update its status, verify the change.
 6. Required Field Validation *(optional)* — empty submission shows inline errors.
 7. Image Prompt Generation *(optional)* — generate and copy an image prompt.
+8. Prompt Template Run — run a Prompt Library template, generate content, verify it's linked to the template and labelled with its AI provider.
 
 ## CI/CD
 

@@ -44,6 +44,16 @@ model GeneratedContent {
   owner              String   @default("Unassigned")
   contentType        String   @default("Full Campaign")
 
+  // Which AI implementation actually produced the current text ("openai" | "mock").
+  // OpenAIService records "mock" when it had to fall back, so a demo can never
+  // silently pass off mock copy as real model output.
+  aiProvider         String   @default("mock")
+  aiModel            String?
+
+  // Optional prompt-library template the content was generated from.
+  promptTemplateId   String?
+  promptTemplate     PromptTemplate? @relation(fields: [promptTemplateId], references: [id], onDelete: SetNull)
+
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -59,6 +69,8 @@ model PromptTemplate {
   tags       String[]
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  generatedContent GeneratedContent[]
 
   @@map("prompt_templates")
 }

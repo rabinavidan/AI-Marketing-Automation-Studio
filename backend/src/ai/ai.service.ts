@@ -1,9 +1,11 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { GENERATED_CONTENT_INCLUDE } from '../common/generated-content.include';
 import { PrismaService } from '../prisma/prisma.service';
 import { AI_SERVICE, AIService } from './ai-service.interface';
-import { AIContentResult, ProductBriefInput } from './ai.types';
+import { AIContentGeneration, AIContentResult, ProductBriefInput } from './ai.types';
 import { GenerateContentDto } from './dto/generate-content.dto';
 import { GenerateImagePromptDto } from './dto/generate-image-prompt.dto';
+import { renderPromptTemplate } from './prompt-template.renderer';
 
 @Injectable()
 export class AiService {
@@ -13,8 +15,12 @@ export class AiService {
   ) {}
 
   async generateContent(dto: GenerateContentDto) {
-    let brief;
+    // Resolve the template first so a bad id fails before anything is written.
+    const template = dto.promptTemplateId
+      ? await this.findTemplateOrThrow(dto.promptTemplateId)
+      : null;
 
+    let brief;
     if (dto.productBriefId) {
       brief = await this.prisma.productBrief.findUnique({ where: { id: dto.productBriefId } });
       if (!brief) {
@@ -28,29 +34,25 @@ export class AiService {
     }
 
     const briefInput: ProductBriefInput = brief;
-    const result = await this.aiService.generateMarketingContent(briefInput);
+    const result = await this.aiService.generateMarketingContent(briefInput, {
+      templateText: template ? renderPromptTemplate(template.promptText, briefInput) : undefined,
+    });
 
     return this.prisma.generatedContent.create({
       data: {
         productBriefId: brief.id,
-        productDescription: result.productDescription,
-        instagramPost: result.instagramPost,
-        tiktokScript: result.tiktokScript,
-        emailCampaign: result.emailCampaign,
-        adCopy: result.adCopy,
-        seoTitle: result.seoTitle,
-        hashtags: result.hashtags,
-        imagePrompt: result.imagePrompt,
+        promptTemplateId: template?.id ?? null,
+        ...toContentFields(result),
         status: 'Pending Review',
       },
-      include: { productBrief: true },
+      include: GENERATED_CONTENT_INCLUDE,
     });
   }
 
   async regenerateContent(contentId: string) {
     const existing = await this.prisma.generatedContent.findUnique({
       where: { id: contentId },
-      include: { productBrief: true },
+      include: { productBrief: true, promptTemplate: true },
     });
     if (!existing) {
       throw new NotFoundException(`GeneratedContent with id ${contentId} not found`);
@@ -68,25 +70,43 @@ export class AiService {
     };
 
     const briefInput: ProductBriefInput = existing.productBrief;
-    const result = await this.aiService.regenerateContent(existingResult, briefInput);
+    const result = await this.aiService.regenerateContent(existingResult, briefInput, {
+      templateText: existing.promptTemplate
+        ? renderPromptTemplate(existing.promptTemplate.promptText, briefInput)
+        : undefined,
+    });
 
     return this.prisma.generatedContent.update({
       where: { id: contentId },
-      data: {
-        productDescription: result.productDescription,
-        instagramPost: result.instagramPost,
-        tiktokScript: result.tiktokScript,
-        emailCampaign: result.emailCampaign,
-        adCopy: result.adCopy,
-        seoTitle: result.seoTitle,
-        hashtags: result.hashtags,
-        imagePrompt: result.imagePrompt,
-      },
-      include: { productBrief: true },
+      data: toContentFields(result),
+      include: GENERATED_CONTENT_INCLUDE,
     });
   }
 
   generateImagePrompt(dto: GenerateImagePromptDto) {
     return this.aiService.generateImagePrompt(dto);
   }
+
+  private async findTemplateOrThrow(id: string) {
+    const template = await this.prisma.promptTemplate.findUnique({ where: { id } });
+    if (!template) {
+      throw new NotFoundException(`PromptTemplate with id ${id} not found`);
+    }
+    return template;
+  }
+}
+
+function toContentFields(result: AIContentGeneration) {
+  return {
+    productDescription: result.productDescription,
+    instagramPost: result.instagramPost,
+    tiktokScript: result.tiktokScript,
+    emailCampaign: result.emailCampaign,
+    adCopy: result.adCopy,
+    seoTitle: result.seoTitle,
+    hashtags: result.hashtags,
+    imagePrompt: result.imagePrompt,
+    aiProvider: result.meta.provider,
+    aiModel: result.meta.model,
+  };
 }

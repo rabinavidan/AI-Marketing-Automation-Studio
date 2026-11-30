@@ -23,8 +23,8 @@ type PromptCategory = 'Product Launch' | 'Instagram Campaign' | 'TikTok Script' 
 id, productName (string), productCategory (string), targetAudience (string), mainBenefits (string), toneOfVoice (string), language (string), platform (string), campaignGoal (string, optional), additionalNotes (string, optional), createdAt, updatedAt
 
 ### GeneratedContent
-id, productBriefId (FK -> ProductBrief), productDescription (string), instagramPost (string), tiktokScript (string), emailCampaign (string), adCopy (string), seoTitle (string), hashtags (string[] — Postgres text array), imagePrompt (string), status (ContentStatus, default 'Draft'), owner (string, default 'Unassigned'), contentType (string, default 'Full Campaign'), createdAt, updatedAt
-- relation: include `productBrief` when fetching detail.
+id, productBriefId (FK -> ProductBrief), productDescription (string), instagramPost (string), tiktokScript (string), emailCampaign (string), adCopy (string), seoTitle (string), hashtags (string[] — Postgres text array), imagePrompt (string), status (ContentStatus, default 'Draft'), owner (string, default 'Unassigned'), contentType (string, default 'Full Campaign'), aiProvider ('openai' | 'mock', default 'mock' — the implementation that actually produced the current text; an OpenAI call that fell back to the mock is recorded as 'mock'), aiModel (string | null — e.g. 'gpt-4o-mini' for OpenAI, null for mock), promptTemplateId (FK -> PromptTemplate, nullable, ON DELETE SET NULL), createdAt, updatedAt
+- relations: every GeneratedContent response includes `productBrief` and `promptTemplate` (`{ id, title, category }` or null).
 
 ### PromptTemplate
 id, title, category (PromptCategory), description, promptText, tags (string[]), createdAt, updatedAt
@@ -45,8 +45,8 @@ id, name, category, description, suggestedCampaign, suggestedPlatforms (string[]
 - `DELETE /api/product-briefs/:id` → delete
 
 ### AI
-- `POST /api/ai/generate-content` — body: `{ productBriefId?: string, brief: ProductBriefInput }` (if productBriefId omitted, backend creates the ProductBrief first from `brief`, then generates). Returns the created `GeneratedContent` record (status `Pending Review`).
-- `POST /api/ai/regenerate-content` — body: `{ contentId: string }` → regenerates all text fields for that content row, returns updated `GeneratedContent`.
+- `POST /api/ai/generate-content` — body: `{ productBriefId?: string, brief: ProductBriefInput, promptTemplateId?: string }` (if productBriefId omitted, backend creates the ProductBrief first from `brief`, then generates). If `promptTemplateId` is given, the template's `{{placeholders}}` (productName, productCategory, targetAudience, mainBenefits, toneOfVoice, language, platform, campaignGoal, additionalNotes) are filled from the brief and the result is added to the model prompt; an unknown id returns 404. Returns the created `GeneratedContent` record (status `Pending Review`).
+- `POST /api/ai/regenerate-content` — body: `{ contentId: string }` → regenerates all text fields for that content row (reusing its linked prompt template, if any) and updates `aiProvider`/`aiModel`; returns updated `GeneratedContent`.
 - `POST /api/ai/generate-image-prompt` — body: `{ productName, productType, visualStyle, background, lighting, mood, brandStyle, aspectRatio, tool }` → returns `{ prompt: string }`.
 
 ### Generated Content
